@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
       - name: project-k8s-deployment-dev
-        image: tampoohoonm/php-project:latest
+        image: muhil025/php-project:latest
         ports:
         - containerPort: 8000
 ---
@@ -31,3 +31,6 @@ spec:
     port: 80
     targetPort: 8000
     nodePort: 30080
+
+
+

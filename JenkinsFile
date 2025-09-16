@@ -1,0 +1,64 @@
+pipeline {
+    agent any
+    environment {
+        dockerhub_cred= credentials('dockerhub')
+        cred= credentials('aws-cred')
+    }
+    options {
+        buildDiscarder logRotator(artifactDaysToKeepStr: '', artifactNumToKeepStr: '', daysToKeepStr: '7', numToKeepStr: '2')
+    }
+    stages {
+        stage ('checkout') {
+            steps {
+                checkout changelog: false, poll: false, scm: scmGit(branches: [[name: '*/main']], extensions: [], userRemoteConfigs: [[url: 'https://github.com/Muhilan25/udemyproject-Php.git']])
+            }
+        }
+        stage('php') {
+            steps {
+                sh 'php -v'
+                sh 'composer -v'
+            }
+        }
+        stage('composer install') {
+            steps {
+                sh 'composer install'
+                sh 'ls'
+            }
+        }
+        stage('docker build') {
+            steps {
+                sh 'docker build -t muhil025/php-project .'
+                sh 'echo $dockerhub_cred_PSW | docker login -u $dockerhub_cred_USR --password-stdin'
+                sh 'docker push muhil025/php-project:latest'
+            }
+        }
+        stage('aws cred') {
+            steps {
+                sh 'aws s3 ls'
+            }
+        }
+        stage ('kubeconfig') {
+            steps {
+                sh 'aws eks update-kubeconfig --name learnwithmuhilan'
+            }
+        }
+        stage('kubernetes deployment -dev') {
+            steps {
+                sh 'kubectl apply -f deployment-dev.yaml -n dev'
+            }
+        }
+        stage('kubernetes deployment -staging') {
+            steps {
+                sh 'kubectl apply -f deployment-staging.yaml -n staging'
+            }
+        }
+        stage('kubernetes deployment -production') {
+            steps {
+                script{
+                    def approval = input id: 'Deployment', message: 'Deployment approval', submitter: 'admin'
+                }
+                sh  'kubectl apply -f deployment-prod.yaml -n production'
+            }
+        }
+    }
+}
